@@ -94,6 +94,7 @@ class REINFORCEAgent:
         self.rewards.clear()
         self.dones.clear()
 
+        return policy_loss.item()  # Return the scalar loss value for logging purposes
 
     def compute_discounted_returns(self):
         """Compute the discounted returns for each time step in the episode, used for calculating the policy gradient update at the end of the episode. 
