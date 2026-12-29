@@ -1,0 +1,26 @@
+[project]
+name = "learning-to-reinforce"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "gymnasium[atari,box2d,classic-control]>=1.0.0",
+    "huggingface-hub>=2.8.0",
+    "imageio>=2.39.0",
+    "imageio-ffmpeg>=0.8.2",
+    "moviepy>=1.0.3",
+    "mypy>=1.8.0",
+    "numpy>=1.26.0",
+    "opencv-python>=4.10.0.84",
+    "pygame>=2.6.1",
+    "pyglet>=1.5.1",
+    "pytest>=9.2.0",
+    "pytorch-ignite>=0.5.1",
+    "pyyaml>=6.0",
+    "ray[tune]>=2.37.0",
+    "stable-baselines3>=2.4.0",
+    "tensorboard>=2.18.0",
+    "torch>=2.5.0",
+    "torchrl>=0.6.0",
+    "torchvision>=0.20.0",
+    "tqdm>=4.70.2",
+]

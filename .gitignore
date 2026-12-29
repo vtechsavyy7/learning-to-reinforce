@@ -9,3 +9,4 @@
 # Ignore pycache and other Python artifacts
 __pycache__/
 *.py[cod]
+.venv/
