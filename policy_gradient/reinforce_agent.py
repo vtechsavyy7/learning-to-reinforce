@@ -11,8 +11,7 @@ class REINFORCEAgent:
         """Initialize the REINFORCE agent with the given parameters
         
         Args:
-            input_shape (tuple): The shape of the input state representation (e.g., (4, 84, 84) for a stack of 4 grayscale frames)
-            action_size (int): The number of possible actions in the environment (e.g., 6 for Space Invaders)
+            policy (nn.Module): The policy network used to select actions
             device (torch.device): The device to store the tensors on
             learning_rate (float): The learning rate for the optimizer
             gamma (float): The discount factor for future rewards
@@ -58,6 +57,12 @@ class REINFORCEAgent:
 
         return action.item(), action_probs.log_prob(action)  # Return the selected action index and its log probability
     
+    def reset_memory(self):
+            """Reset the memory of the agent. 
+            This is called at the end of each update to clear the stored log probabilities, rewards and done masks"""
+            del self.log_probs[:]
+            del self.rewards[:]
+            del self.dones[:]
 
     def step(self, log_prob, reward, done):
         """Update the policy network based on the log probability of the action taken and the reward received
@@ -73,7 +78,11 @@ class REINFORCEAgent:
         self.dones.append(torch.tensor(done, dtype=torch.int16, device=self.device))
 
     def update_policy(self):
-        """Update the policy network at the end of an episode using the collected log probabilities and rewards"""
+        """Update the policy network at the end of an episode using the collected log probabilities and rewards
+        
+        Returns:
+            float: The total loss for the update, used for logging purposes
+        """
 
         # Calculate the discounted returns for each time step in the episode
         discounted_returns = self.compute_discounted_returns()  # [cumulative_traj_length]
@@ -93,10 +102,8 @@ class REINFORCEAgent:
         policy_loss.backward()  # Backpropagate the loss to compute gradients
         self.optimizer.step()  # Update the policy network's parameters using the computed gradients
 
-        # Clear the log probabilities and rewards for the next episode
-        self.log_probs.clear()
-        self.rewards.clear()
-        self.dones.clear()
+        # Clear the stored log probabilities, rewards, and done masks after updating the policy
+        self.reset_memory()
 
         return policy_loss.item()  # Return the scalar loss value for logging purposes
 

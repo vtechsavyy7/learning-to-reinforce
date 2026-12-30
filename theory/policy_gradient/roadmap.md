@@ -8,8 +8,12 @@ Before touching PPO, make sure you can intuitively explain these core concepts w
 
 - **Policy Gradients (REINFORCE):** Understand how to take the gradient of expected return with respect to policy parameters using the log-derivative trick ($\nabla_\theta \log \pi_\theta(a \mid s)$).
 - **Baselines & Advantage ($A_t$):** Learn why raw returns have massive variance and how subtracting a value baseline ($V(s)$) stabilizes learning.
-- **Actor-Critic Architecture:** Understand how two networks (or two heads on one network) work together—the Actor picks actions, and the Critic evaluates states.
-- **Generalized Advantage Estimation (GAE):** Read the GAE paper or a solid breakdown to understand how the $\lambda$ parameter balances bias and variance in advantage calculations.
+  - [2004 Variance Reduction Techniques in RL](https://www.jmlr.org/papers/volume5/greensmith04a/greensmith04a.pdf)
+- **Actor-Critic Architecture:** Understand how two networks (or two heads on one network) work together—the Actor picks actions, and the Critic evaluates states. [1999 original paper that proved convergence of Actor-Critic methods](https://proceedings.neurips.cc/paper_files/paper/1999/file/6449f44a102fde848669bdd9eb6b76fa-Paper.pdf)
+- **Generalized Advantage Estimation (GAE):** Read the GAE paper or a solid breakdown to understand how the $\lambda$ parameter balances bias and variance in advantage calculations. [2015 paper by Schulman et. al](https://arxiv.org/pdf/1506.02438)
+  - **Sample-Inefficiency Problem**: 
+  - **Training Instability**:.
+
 - **Importance Sampling & KL Divergence:** Understand how to evaluate a new policy using data collected from an old policy ($\frac{\pi_\theta(a \mid s)}{\pi_{\theta_{\text{old}}}(a \mid s)}$) and how to measure the "distance" between two probability distributions.
 
 ### Benchmark Environments

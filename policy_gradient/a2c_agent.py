@@ -139,7 +139,7 @@ class A2CAgent:
             self.reset_memory()  # Reset the memory after updating the networks
             return loss
         else: 
-            return None  # Return None if we haven't updated the netwreinforce_w_baseline_agentorks yet
+            return None  # Return None if we haven't updated the networks yet
 
 
     def update_policy_and_value(self, next_state):

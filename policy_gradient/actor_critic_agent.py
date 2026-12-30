@@ -1,21 +1,22 @@
-# A class to represent an agent that uses the REINFORCE policy gradient algorithm along with a baselineto learn a policy for selecting actions in an environment.
-# The agent uses an ActorCNN neural network to represent the policy, which takes in the state of the environment and outputs a probability distribution over the possible actions.
-# The agent also uses a CriticCNN neural network to estimate the value function for the current state, which is used as a baseline to reduce the variance of the policy gradient updates. 
+# A class to represent an agent that uses an Actor-Critic approach to learn a policy for selecting actions in an environment.
 
-from actor_cnn import ActorCNN
-from critic_cnn import CriticCNN
+# The agent has a policy network (Actor) that outputs a probability distribution over actions given the current state.
+#  - The weights of the policy network are updated using the policy gradient loss (Ref: Policy Gradient Theorem)
+# The agent also has a value network (Critic) that estimates the value function for the current state. 
+#  - The estimated value of the current state is used as a baseline to reduce the variance of the policy gradient updates.
+
 import torch
 from torch import optim
 import numpy as np
 
 
-class REINFORCEWithBaselineAgent:
-    def __init__(self, input_shape, action_size, device, actor_learning_rate, critic_learning_rate, gamma):
-        """Initialize the REINFORCE with baseline agent with the given parameters
+class ActorCriticAgent:
+    def __init__(self, policy_network, value_network, device, actor_learning_rate, critic_learning_rate, gamma):
+        """Initialize the Actor-Critic agent with the given parameters
         
         Args:
-            input_shape (tuple): The shape of the input state representation (e.g., (4, 84, 84) for a queue of 4 grayscale frames)
-            action_size (int): The number of possible actions in the environment (e.g., 6 for Space Invaders)
+            policy_network (torch.nn.Module): The policy network (Actor) that outputs action probabilities given the current state
+            value_network (torch.nn.Module): The value network (Critic) that estimates the value function for the current state
             device (torch.device): The device to store the tensors on
             actor_learning_rate (float): The learning rate for the actor (policy) optimizer
             critic_learning_rate (float): The learning rate for the critic (value) optimizer
@@ -26,12 +27,12 @@ class REINFORCEWithBaselineAgent:
         self.gamma = gamma
 
         # Initialize the policy network (ActorCNN) and its optimizer
-        self.policy_net = ActorCNN(input_shape, action_size).to(device)
+        self.policy_net = policy_network.to(device)
         self.policy_net.train()  # Set the policy network to training mode
         self.policy_optimizer = optim.Adam(self.policy_net.parameters(), lr=actor_learning_rate)
 
         # Initialize the value network (CriticCNN) and its optimizer
-        self.value_net = CriticCNN(input_shape).to(device)
+        self.value_net = value_network.to(device)
         self.value_net.train()  # Set the value network to training mode
         self.value_optimizer = optim.Adam(self.value_net.parameters(), lr=critic_learning_rate)
 

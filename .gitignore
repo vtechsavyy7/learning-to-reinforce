@@ -10,3 +10,9 @@
 __pycache__/
 *.py[cod]
 .venv/
+
+# Ignore W&B files
+wandb/
+
+# Ignore model checkpoints
+checkpoints/
