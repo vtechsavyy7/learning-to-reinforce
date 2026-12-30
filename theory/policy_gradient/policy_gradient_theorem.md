@@ -48,7 +48,7 @@ $$
 The Policy Gradient Theorem states that the gradient of the expected return with respect to the policy parameters $\theta$ can be expressed as:
 
 $$
-  \nabla_\theta J(\theta) = \mathbb{E}_{\tau \sim \pi_\theta} \left[ \sum_{t=0}^{T} \nabla_\theta \log \pi_\theta(a_t \mid s_t) G(\tau) \right].
+  \nabla_\theta J(\theta) = \mathbb{E}_{\tau \sim p_\theta} \left[ \sum_{t=0}^{T} \nabla_\theta \log \pi_\theta(a_t \mid s_t) G(\tau) \right].
 $$
 
 ## Proof: 
@@ -106,16 +106,16 @@ $$
   \nabla_\theta J(\theta) = \mathbb{E}_{\tau \sim p_\theta} \left[ \left( \sum_{t=0}^{T} \nabla_\theta \log \pi_\theta(a_t \mid s_t) \right) \left( \sum_{t=0}^{T} \gamma^{t} R(s_t, a_t) \right) \right].
 $$
 
-## Analysis: (TODO)
+## Analysis: (To Revisit)
 
 - The first term inside the expectation, $\sum_{t=0}^{T} \nabla_\theta \log \pi_\theta(a_t \mid s_t)$, represents the sensitivity of the log-probability of the trajectory with respect to the policy parameters.
 - The second term, $G(\tau)$ or $\sum_{t=0}^{T} \gamma^{t} R(s_t, a_t)$, represents the total return obtained from the trajectory.
 - Since the returns don't depend directly on the policy parameters, we can view the return $G(\tau)$ as a weighting factor that scales the log-probability of the trajectory. 
-- But one important oversight is thhe causality issue: the gradient at time step $t$ should only consider the rewards obtained after that time step, not the rewards obtained before it. This is because actions taken at time $t$ cannot influence past rewards.
-- To address this, we can rewrite the policy gradient using the reward-to-go from time step $t$ onwards:
+- Although the full-return expression above is already exact and unbiased, we can reduce the variance of its Monte Carlo estimate using **causality**: an action $a_t$ taken at time $t$ cannot affect rewards received at earlier time steps $k < t$. Formally, for $k < t$, $\mathbb{E}[\nabla_\theta \log \pi_\theta(a_t \mid s_t)\, R(s_k, a_k)] = 0$ (since $\mathbb{E}_{a_t \sim \pi_\theta(\cdot \mid s_t)}[\nabla_\theta \log \pi_\theta(a_t \mid s_t) \mid s_0, a_0, \dots, s_t] = 0$), so past rewards contribute nothing in expectation while adding unnecessary noise to finite-sample estimates.
+- Dropping the $k < t$ terms yields an equivalent, lower-variance form using the **reward-to-go** from time step $t$ onwards (keeping the $\gamma^k = \gamma^t \gamma^{k-t}$ discounting exact for $J(\theta)$):
 
 $$
-  \nabla_\theta J(\theta) = \mathbb{E}_{\tau \sim p_\theta} \left[ \sum_{t=0}^{T} \nabla_\theta \log \pi_\theta(a_t \mid s_t) \sum_{t'=t}^{T} \gamma^{t'} R(s_{t'}, a_{t'}) \right].
+  \nabla_\theta J(\theta) = \mathbb{E}_{\tau \sim p_\theta} \left[ \sum_{t=0}^{T} \nabla_\theta \log \pi_\theta(a_t \mid s_t) \sum_{k=t}^{T} \gamma^{k} R(s_{k}, a_{k}) \right].
 $$
 
 

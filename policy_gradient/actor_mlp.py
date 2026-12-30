@@ -37,11 +37,6 @@ class ActorMLP(nn.Module):
         x = torch.relu(self.fc1(state))  # [batch_size, hidden_dim]
         x = torch.relu(self.fc2(x))  # [batch_size, hidden_dim]
 
-        action_scores = torch.softmax(self.fc3(x), dim=-1) # [batch_size, action_dim]
-
-        # Create a categorical distribution over the action probabilities
-        # This is useful for sampling actions during training and for calculating 
-        # the log probabilities for the policy gradient update.
-        action_probs = torch.distributions.Categorical(action_scores)
+        action_probs = torch.distributions.Categorical(logits=self.fc3(x)) # [batch_size, action_dim]
 
         return action_probs

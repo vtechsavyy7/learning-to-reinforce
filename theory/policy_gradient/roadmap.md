@@ -21,7 +21,7 @@ Before touching PPO, make sure you can intuitively explain these core concepts w
 
 ## Phase 2: Stepping Stones (Do Not Skip)
 
-Implement these simpler algorithms in PyTorch or JAX using a basic environment like `CartPole-v1` from Gymnasium:
+Implement these simpler algorithms in PyTorch or JAX using a basic environments such as `LunarLander-v3` and `CarRacing-v3` from Gymnasium:
 
 1. **Vanilla Policy Gradient (REINFORCE):** Code it from scratch in ~60 lines. Watch how noisy the learning curve is.
 2. **Advantage Actor-Critic (A2C):** Add a Critic network and vectorize your environments (running 4–8 environments in parallel) to stabilize updates.

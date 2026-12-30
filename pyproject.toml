@@ -7,6 +7,7 @@ dependencies = [
     "huggingface-hub>=2.8.0",
     "imageio>=2.39.0",
     "imageio-ffmpeg>=0.8.2",
+    "matplotlib>=3.11.2",
     "moviepy>=1.0.3",
     "mypy>=1.8.0",
     "numpy>=1.26.0",
@@ -23,4 +24,5 @@ dependencies = [
     "torchrl>=0.6.0",
     "torchvision>=0.20.0",
     "tqdm>=4.70.2",
+    "wandb>=0.32.0",
 ]

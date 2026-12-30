@@ -1,13 +1,13 @@
 # A class to represent an agent that uses the REINFORCE policy gradient algorithm to learn a policy for selecting actions in an environment.
-# The agent uses an ActorCNN neural network to represent the policy, which takes in the state of the environment and outputs a probability distribution over the possible actions. 
-# The agent also uses an optimizer to update the weights of the ActorCNN based on the policy gradient loss, which is calculated using the log probabilities of the actions taken and the discounted rewards received.
-from actor_cnn import ActorCNN
+
+#  The agent uses an optimizer to update the weights of the policy based on the policy gradient loss,
+#  which is calculated using the log probabilities of the actions taken and the discounted rewards received.
 import torch
-from torch import optim
+from torch import nn, optim
 import numpy as np
 
 class REINFORCEAgent:
-    def __init__(self, input_shape, action_size, device, learning_rate, gamma):
+    def __init__(self, policy: nn.Module, device : torch.device, learning_rate: float, gamma: float):
         """Initialize the REINFORCE agent with the given parameters
         
         Args:
@@ -20,9 +20,9 @@ class REINFORCEAgent:
         self.device = device
         self.gamma = gamma
 
-        self.policy_net = ActorCNN(input_shape, action_size).to(device)
-        self.policy_net.train()  # Set the policy network to training mode
-        self.optimizer = optim.Adam(self.policy_net.parameters(), lr=learning_rate)
+        self.policy = policy.to(device)
+        self.policy.train()  # Set the policy network to training mode
+        self.optimizer = optim.Adam(self.policy.parameters(), lr=learning_rate)
 
         # A list to store the log probabilities of the actions taken during an episode, used for calculating the policy gradient loss at the end of the episode
         self.log_probs = [] 
@@ -32,7 +32,7 @@ class REINFORCEAgent:
         self.dones = []
 
 
-    def select_action(self, state):
+    def select_action(self, state, is_eval=False):
         """Select an action based on the current state and the policy network's action probabilities
         
         Args:
@@ -42,12 +42,16 @@ class REINFORCEAgent:
             int: The index of the selected action
             torch.Tensor: The log probability of the selected action, used for calculating the policy gradient loss during training
         """
-        state_tensor = torch.tensor(np.array([state]), dtype=torch.float32, device=self.device)  # Add batch dimension
+        state_tensor = torch.tensor(np.array([state]), dtype=torch.float32, device=self.device)  # TODO: Shape
 
-        # Move the policy network to evaluation mode to disable dropout and batch normalization during action selection
-        # NOTE: Make sure that the policy network is in training mode during training, 
-        # and set to evaluation mode during action selection in inference to ensure consistent behavior of the network.
-        action_probs = self.policy_net(state_tensor)  # Get the action probabilities from the policy network
+        # When being used for evaluation, set the policy network to evaluation mode
+        # to disable dropout and batch normalization during action selection
+        if is_eval:
+            self.policy.eval()
+        # Get the action probabilities from the policy network
+        action_probs = self.policy(state_tensor)   # [action_size, ]
+        if is_eval:
+            self.policy.train()  # Set the policy network back to training mode after inference
 
         # Sample an action from the categorical distribution defined by the action probabilities
         action = action_probs.sample()  # Sample an action index from the distribution
@@ -72,13 +76,13 @@ class REINFORCEAgent:
         """Update the policy network at the end of an episode using the collected log probabilities and rewards"""
 
         # Calculate the discounted returns for each time step in the episode
-        discounted_returns = self.compute_discounted_returns()  # [episode_length]
+        discounted_returns = self.compute_discounted_returns()  # [cumulative_traj_length]
 
         # Normalize the discounted returns for better training stability
-        discounted_returns = (discounted_returns - discounted_returns.mean()) / (discounted_returns.std() + 1e-8) # [episode_length]
+        discounted_returns = (discounted_returns - discounted_returns.mean()) / (discounted_returns.std() + 1e-8) # [cumulative_traj_length]
 
         # Convert the list of log probabilities to a tensor for calculating the policy gradient loss
-        log_probs_tensor = torch.cat(self.log_probs)  # [episode_length]
+        log_probs_tensor = torch.cat(self.log_probs)  # [cumulative_traj_length]
 
         # Calculate the policy gradient loss as the negative of the sum of the log probabilities of the actions taken multiplied by their corresponding discounted returns
         # We take negative because we want to maximize the expected return, which is equivalent to minimizing the negative expected return.
@@ -102,12 +106,18 @@ class REINFORCEAgent:
         Returns:
             torch.Tensor: A tensor containing the discounted returns for each time step in the episode, used for calculating the policy gradient update at the end of the episode. 
             The discounted return at each time step is calculated as the sum of the rewards from that time step until the end of the episode, discounted by the factor gamma.
-            Shape: [episode_length]
+            Shape: [cumulative_traj_length]
         """
         discounted_returns = []
-        R = 0
-        for reward, done in zip(reversed(self.rewards), reversed(self.dones)):
-            R = reward + self.gamma * R * (1 - done)  # Only include future rewards if the episode has not ended at this time step
-            discounted_returns.insert(0, R)  # Insert at the beginning to maintain correct order
+        cumulative_reward = 0
+        # Iterate over the rewards and done flags in reverse order to calculate the discounted returns 
+        # from the end of the episode to the beginning
+        for curr_reward, done in zip(reversed(self.rewards), reversed(self.dones)):
+            # Only include future rewards if the episode has not ended at this time step
+            # The equation below has the effect of resetting the cumulative reward to zero whenever a terminal state is encountered,
+            #  ensuring that future rewards are not included beyond the end of an episode.
+            cumulative_reward = self.gamma * cumulative_reward * (1 - done) + curr_reward 
+            # Insert at the beginning to maintain correct order
+            discounted_returns.insert(0, cumulative_reward) 
 
         return torch.stack(discounted_returns)
