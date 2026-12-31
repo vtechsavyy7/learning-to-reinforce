@@ -43,11 +43,6 @@ class A2CAgent:
         self.value_net.train()  # Set the value network to training mode
         self.value_optimizer = optim.RMSprop(self.value_net.parameters(), lr=critic_learning_rate)
 
-        # Add gradient clipping to the optimizers to prevent exploding gradients during training
-        for optimizer in [self.policy_optimizer, self.value_optimizer]:
-            for param_group in optimizer.param_groups:
-                param_group['clip_grad'] = 0.5  # Clip gradients to a maximum norm of 0.5
-
         # Memory
         # A list to store the log probabilities of the actions taken during an episode, used for calculating the policy gradient loss when updating the policy network
         self.log_probs = []
@@ -167,13 +162,13 @@ class A2CAgent:
         discounted_returns = self.compute_discounted_returns(next_state_value)
 
         # Convert the lists to tensors for batch processing
-        discounted_returns = torch.cat(discounted_returns).squeeze(-1).detach()  # Shape: [batch_size, 1]
-        log_probs = torch.cat(self.log_probs)  # Shape: [batch_size, 1]
-        entropies = torch.cat(self.entropies)  # Shape: [batch_size, 1]
-        state_values = torch.cat(self.state_values).squeeze(-1)  # Shape: [batch_size, 1]
+        discounted_returns = torch.cat(discounted_returns).squeeze(-1).detach()  # Shape: [batch_size, ]
+        log_probs = torch.cat(self.log_probs)  # Shape: [batch_size,]
+        entropies = torch.cat(self.entropies)  # Shape: [batch_size,]
+        state_values = torch.cat(self.state_values).squeeze(-1)  # Shape: [batch_size, ]
 
         # Compute the advantages for each time step in the batch by subtracting the estimated state values from the discounted returns
-        advantages = discounted_returns - state_values  # Shape: [batch_size, 1]
+        advantages = discounted_returns - state_values  # Shape: [batch_size, ]
 
         # Compute the policy loss using the log probabilities and advantages.
         # The policy loss is the negative of the expected value of the log probabilities weighted by the advantages, which encourages actions that lead to higher returns.
@@ -190,7 +185,8 @@ class A2CAgent:
 
         # Combine the policy loss, value loss, and entropy loss into a single total loss for the update.
         # The total loss is a weighted sum of the policy loss, value loss, and entropy loss
-        total_loss = policy_loss + 0.5 * value_loss + 0.2 * entropy_loss  # Shape: [1]
+        # TODO: How to tune the weights for the value loss and entropy loss to balance exploration and exploitation?
+        total_loss = policy_loss + 0.5 * value_loss + 0.01 * entropy_loss  # Shape: [1]
 
         # Update the policy network (Actor) and value network (Critic) using the total loss
         self.policy_optimizer.zero_grad()  # Clear the gradients of the policy network's parameters

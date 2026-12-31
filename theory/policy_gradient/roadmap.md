@@ -29,7 +29,10 @@ Implement these simpler algorithms in PyTorch or JAX using a basic environments 
 
 1. **Vanilla Policy Gradient (REINFORCE):** Code it from scratch in ~60 lines. Watch how noisy the learning curve is.
 2. **Advantage Actor-Critic (A2C):** Add a Critic network and vectorize your environments (running 4–8 environments in parallel) to stabilize updates.
-3. **Trust Region Policy Optimization (TRPO) [Theory Only]:** You do not need to code TRPO, as conjugate gradients and Fisher information matrices are tedious. Just read the paper to understand *why* taking overly large policy steps ruins training—this is the exact problem PPO solves simply.
+3. **Asynchronous Advantage Actor-Critic (A3C):** Learn how to run multiple agents in parallel, each interacting with its own copy of the environment, and asynchronously updating a shared global network. [2016 paper by Mnih et al.](https://arxiv.org/pdf/1602.01783)
+    - Need to check if this is truly worth implementing from scratch given the complexity. 
+    - Maybe the Gym API has utilities that simplify the rollouts across multiple environments.
+4. **Trust Region Policy Optimization (TRPO) [Theory Only]:** You do not need to code TRPO, as conjugate gradients and Fisher information matrices are tedious. Just read the paper to understand *why* taking overly large policy steps ruins training—this is the exact problem PPO solves simply.
 
 ---
 
