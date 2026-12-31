@@ -1,7 +1,11 @@
-# A class to represent an agent that uses Advantage Actor-Critic (A2C) reinforcement learning algorithm to learn a policy for an environment. 
-# The agent uses an ActorCNN neural network to represent the policy, which takes in the state of the environment and outputs a probability distribution over the possible actions. 
-# The agent also uses a CriticCNN neural network to estimate the value function for the current state, which is used as a baseline to reduce the variance of the policy gradient updates.
-# The critic network uses bootstrapping to estimate the value of the next state, which allows the agent to learn from incomplete episodes and improve sample efficiency.
+# A class to represent an agent that uses Advantage Actor-Critic (A2C) algorithm to learn a policy for an environment. 
+
+# - The agent uses a neural network to represent the policy, which takes in the state of the environment 
+# and outputs a probability distribution over the possible actions. 
+# - The agent also uses a neural network to estimate the value function for the current state,
+#    which is used as a baseline to reduce the variance of the policy gradient updates.
+# - The critic network uses bootstrapping to estimate the value of the next state, 
+#   which allows the agent to learn from incomplete episodes and improve sample efficiency.
 
 # NOTE: Theoretically the Actor & Critic networks can be updated after every step, but in practice it is often more stable to update them after a batch of steps or at the end of an episode.
 #  This is because updating the networks too frequently can lead to high variance in the updates and make learning unstable.
@@ -12,17 +16,13 @@ import torch
 import torch.optim as optim
 import numpy as np
 
-from actor_cnn import ActorCNN
-from critic_cnn import CriticCNN
-
-
 class A2CAgent:
-    def __init__(self, input_shape, action_size, device, actor_learning_rate, critic_learning_rate, gamma, update_every):
+    def __init__(self, policy_net, value_net, device, actor_learning_rate, critic_learning_rate, gamma, update_every):
         """Initialize the A2C agent with the given parameters
         
         Args:
-            input_shape (tuple): The shape of the input state representation (e.g., (4, 84, 84) for a queue of 4 grayscale frames)
-            action_size (int): The number of possible actions in the environment (e.g., 6 for Space Invaders)
+            policy_net (nn.Module): The neural network representing the policy (actor)
+            value_net (nn.Module): The neural network representing the value function (critic)
             device (torch.device): The device to store the tensors on
             actor_learning_rate (float): The learning rate for the actor (policy) optimizer
             critic_learning_rate (float): The learning rate for the critic (value) optimizer
@@ -33,20 +33,20 @@ class A2CAgent:
         self.gamma = gamma
         self.update_every = update_every
 
-        # Initialize the policy network (ActorCNN) and its optimizer
-        self.policy_net = ActorCNN(input_shape, action_size).to(device)
+        # Initialize the policy network (Actor) and its optimizer
+        self.policy_net = policy_net.to(device)
         self.policy_net.train()  # Set the policy network to training mode
         self.policy_optimizer = optim.RMSprop(self.policy_net.parameters(), lr=actor_learning_rate)
 
-        # Initialize the value network (CriticCNN) and its optiminot getting scroe above 250zer
-        self.value_net = CriticCNN(input_shape).to(device)
+        # Initialize the value network (Critic) and its optimizer
+        self.value_net = value_net.to(device)
         self.value_net.train()  # Set the value network to training mode
         self.value_optimizer = optim.RMSprop(self.value_net.parameters(), lr=critic_learning_rate)
 
         # Add gradient clipping to the optimizers to prevent exploding gradients during training
         for optimizer in [self.policy_optimizer, self.value_optimizer]:
             for param_group in optimizer.param_groups:
-                param_group['clip_grad'] = 0.35  # Clip gradients to a maximum norm of 0.5
+                param_group['clip_grad'] = 0.5  # Clip gradients to a maximum norm of 0.5
 
         # Memory
         # A list to store the log probabilities of the actions taken during an episode, used for calculating the policy gradient loss when updating the policy network
@@ -77,7 +77,7 @@ class A2CAgent:
         del self.entropies[:]
 
     
-    def select_action(self, state):
+    def select_action(self, state, is_eval=False):
         """Select an action based on the current state and the policy network's action probabilities
         
         Args:
@@ -90,10 +90,17 @@ class A2CAgent:
         """
         state_tensor = torch.tensor(np.array([state]), dtype=torch.float32, device=self.device)  # Add batch dimension
 
-        # Move the policy network to evaluation mode to disable dropout and batch normalization during action selection
-        # NOTE: Make sure that the policy network is in training mode during training,
-        # and set to evaluation mode during action selection in inference to ensure consistent behavior of the network.
-        action_probs = self.policy_net(state_tensor)  # Get the action probabilities from the policy network
+        # In evaluation mode, move the policy network to evaluation mode 
+        # to disable dropout and batch normalization during action selection
+        if is_eval:
+            self.policy_net.eval()
+
+        # Get the action probabilities from the policy network
+        action_probs = self.policy_net(state_tensor) 
+
+        # Move the policy network back to training mode if it was in evaluation mode
+        if is_eval:
+            self.policy_net.train()
     
         # Sample an action from the action probabilities using the Categorical distribution
         action = action_probs.sample()  # Sample an action index from the distribution  [shape: (1,)]
@@ -153,17 +160,17 @@ class A2CAgent:
             float: The total loss for the update, used for logging purposes 
         """
 
-        # Compute the bootstrapped value of the next state using the value ntorch.nn.functional.mseetwork (CriticCNN)
+        # Compute the bootstrapped value of the next state using the value network (Critic)
         next_state_value = self.value_net(torch.tensor(np.array([next_state]), dtype=torch.float32, device=self.device))  # Get the estimated value of the next state. Shape: [1, 1]
 
         # Use the next state value to compute the discounted returns for each time step in the batch, taking into account the done masks to reset the return when an episode ends
         discounted_returns = self.compute_discounted_returns(next_state_value)
 
         # Convert the lists to tensors for batch processing
-        discounted_returns = torch.cat(discounted_returns).detach()  # Shape: [batch_size, 1]
+        discounted_returns = torch.cat(discounted_returns).squeeze(-1).detach()  # Shape: [batch_size, 1]
         log_probs = torch.cat(self.log_probs)  # Shape: [batch_size, 1]
         entropies = torch.cat(self.entropies)  # Shape: [batch_size, 1]
-        state_values = torch.cat(self.state_values)  # Shape: [batch_size, 1]
+        state_values = torch.cat(self.state_values).squeeze(-1)  # Shape: [batch_size, 1]
 
         # Compute the advantages for each time step in the batch by subtracting the estimated state values from the discounted returns
         advantages = discounted_returns - state_values  # Shape: [batch_size, 1]
@@ -185,7 +192,7 @@ class A2CAgent:
         # The total loss is a weighted sum of the policy loss, value loss, and entropy loss
         total_loss = policy_loss + 0.5 * value_loss + 0.2 * entropy_loss  # Shape: [1]
 
-        # Update the policy network (ActorCNN) and value network (CriticCNN) using the total loss
+        # Update the policy network (Actor) and value network (Critic) using the total loss
         self.policy_optimizer.zero_grad()  # Clear the gradients of the policy network's parameters
         self.value_optimizer.zero_grad()  # Clear the gradients of the value network's parameters
         total_loss.backward()  # Backpropagate the total loss to compute gradients for the policy and value networks
@@ -204,11 +211,19 @@ class A2CAgent:
             list: A list of tensors containing the discounted returns for each time step in the batch, in reverse order (from last to first).
         """
         discounted_returns = []
-        R = next_state_value  # Initialize the return with the bootstrapped value of the next state
+        # Initialize the cumulative reward with the estimated value of the next state
+        # This is the bootstrapping which allows the networks to be updated mid-episode, 
+        # rather than waiting for the episode to terminate.
+        cumulative_reward = next_state_value  
 
         # Iterate over the rewards and done masks in reverse order to compute the discounted returns
         for reward, done in zip(reversed(self.rewards), reversed(self.dones)):
-            R = reward + self.gamma * R * (1 - done)  # Compute the discounted return, resetting it if the episode ended
-            discounted_returns.insert(0, R)  # Insert the computed return at the beginning of the list
+            # Compute the discounted return, resetting it to zero if the episode ended
+            cumulative_reward = reward + self.gamma * cumulative_reward * (1 - done)  
+            # Append the computed cumulative reward to the list of discounted returns
+            discounted_returns.append(cumulative_reward)
+
+        # Reverse the list of discounted returns to match the original order of the time steps
+        discounted_returns.reverse()
 
         return discounted_returns

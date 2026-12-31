@@ -49,8 +49,10 @@ class REINFORCEAgent:
             self.policy.eval()
         # Get the action probabilities from the policy network
         action_probs = self.policy(state_tensor)   # [action_size, ]
+
+        # Set the policy network back to training mode after inference
         if is_eval:
-            self.policy.train()  # Set the policy network back to training mode after inference
+            self.policy.train()  
 
         # Sample an action from the categorical distribution defined by the action probabilities
         action = action_probs.sample()  # Sample an action index from the distribution
@@ -124,7 +126,10 @@ class REINFORCEAgent:
             # The equation below has the effect of resetting the cumulative reward to zero whenever a terminal state is encountered,
             #  ensuring that future rewards are not included beyond the end of an episode.
             cumulative_reward = self.gamma * cumulative_reward * (1 - done) + curr_reward 
-            # Insert at the beginning to maintain correct order
-            discounted_returns.insert(0, cumulative_reward) 
+            # Append to the list of discounted returns for the episode
+            discounted_returns.append(cumulative_reward) 
+
+        # Reverse the list to match the original order of the episode
+        discounted_returns.reverse()
 
         return torch.stack(discounted_returns)

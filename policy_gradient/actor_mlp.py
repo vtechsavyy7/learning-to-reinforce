@@ -32,7 +32,7 @@ class ActorMLP(nn.Module):
             state (torch.Tensor): Current state of the environment. [batch_size, state_dim]
 
         Returns:
-            torch.Tensor: Probability distribution over actions. [batch_size, action_dim]
+            torch.distributions.Categorical: Probability distribution over actions. [batch_size, action_dim]
         """
         x = torch.relu(self.fc1(state))  # [batch_size, hidden_dim]
         x = torch.relu(self.fc2(x))  # [batch_size, hidden_dim]
