@@ -4,6 +4,7 @@
 
 - [Asynchronous Methods for Deep Reinforcement Learning](https://arxiv.org/abs/1602.01783)
     - The original paper introducing the A3C algorithm.
+- [Gymanisum - Training A2C in Vectorized Environments](https://gymnasium.farama.org/v1.1.1/tutorials/gymnasium_basics/vector_envs_tutorial/)
 
 
 ## Overview
