@@ -16,3 +16,7 @@ wandb/
 
 # Ignore model checkpoints
 checkpoints/
+
+# Egg
+*.egg
+*.egg-info/

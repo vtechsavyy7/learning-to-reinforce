@@ -2,8 +2,18 @@
 import numpy as np
 import random
 
-import matplotlib.pyplot as plt
-from matplotlib import colors
+from collections import namedtuple
+
+# Named tuple to store the state, action and reward for each step in an episode
+SAR = namedtuple('SAR', ['state', 'action', 'reward'])
+
+# Named tuple to store the state and action
+SA = namedtuple('SA', ['state', 'action'])
+
+# Enum for the type of Monte Carlo algorithm to use: first visit or every visit
+class MonteCarloType:
+    FIRST_VISIT = 1
+    EVERY_VISIT = 2
 
 class State:
     def __init__(self, x, y):

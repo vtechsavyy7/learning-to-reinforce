@@ -2,7 +2,8 @@
 
 ## Overview:
 
-The Policy Gradient Theorem provides a formal foundation for optimizing parameterized policies in reinforcement learning.
+- The Policy Gradient Theorem provides a formal foundation for optimizing parameterized policies in reinforcement learning.
+- The central idea is to parameterize the policy with respect to a set of parameters $\theta$ and then optimize these parameters to maximize the expected return.
 
 ## Problem Formulation: 
 
@@ -106,17 +107,64 @@ $$
   \nabla_\theta J(\theta) = \mathbb{E}_{\tau \sim p_\theta} \left[ \left( \sum_{t=0}^{T} \nabla_\theta \log \pi_\theta(a_t \mid s_t) \right) \left( \sum_{t=0}^{T} \gamma^{t} R(s_t, a_t) \right) \right].
 $$
 
-## Analysis: (To Revisit)
+## Analysis:
 
-- The first term inside the expectation, $\sum_{t=0}^{T} \nabla_\theta \log \pi_\theta(a_t \mid s_t)$, represents the sensitivity of the log-probability of the trajectory with respect to the policy parameters.
-- The second term, $G(\tau)$ or $\sum_{t=0}^{T} \gamma^{t} R(s_t, a_t)$, represents the total return obtained from the trajectory.
-- Since the returns don't depend directly on the policy parameters, we can view the return $G(\tau)$ as a weighting factor that scales the log-probability of the trajectory. 
+- The first term inside the expectation, $\sum_{t=0}^{T} \nabla_\theta \log \pi_\theta(a_t \mid s_t)$, is the gradient of the log-probability of the whole trajectory (the environment terms do not depend on $\theta$). It points in the direction in parameter space that makes this trajectory, i.e. each action taken in it, more likely.
+- The second term, $G(\tau)$ or $\sum_{t=0}^{T} \gamma^{t} R(s_t, a_t)$, is the total discounted return of the trajectory.
+- $G(\tau)$ is a scalar computed from the sampled trajectory. $\theta$ influences it only through which trajectories get sampled, not through a direct dependence we differentiate. So inside the expectation it acts purely as a weight on $\nabla_\theta \log \pi_\theta(a_t \mid s_t)$.
+
+- To build an intuition for the policy gradient updates, consider the pathologically trivial case where the trajectory has length 1, i.e. a single state-action pair $(s_0, a_0)$, and we use a single sample to estimate the expectation. The single-sample gradient estimate is then:
+
+$$
+  \hat{g} = \nabla_\theta \log \pi_\theta(a_0 \mid s_0) \, G(\tau).
+$$
+
+- Recall that given a gradient estimate we perform a gradient ascent step to maximize the expected return:
+
+$$
+\theta \gets \theta + \alpha \hat{g}
+$$
+
+- If $G(\tau) > 0$, the step moves along $\nabla_\theta \log \pi_\theta(a_0 \mid s_0)$, so the probability of this action in this state increases. A larger $G(\tau)$ gives a bigger push. In effect, the policy is encouraged to take this action more often.
+- If $G(\tau) < 0$, the step moves opposite to $\nabla_\theta \log \pi_\theta(a_0 \mid s_0)$, so the probability of this action decreases. A more negative $G(\tau)$ gives a bigger push. In effect, the policy is discouraged from taking this action.
+- If $G(\tau) = 0$, there is no update.
+- *Caveat:* if every return is positive/negative, every sampled action is reinforced or discouraged. The estimate is still unbiased, because $\mathbb{E}[\nabla_\theta \log \pi_\theta] = 0$ and only differences in returns matter in expectation. But the variance is high, which motivates some of the variance reduction techniques discussed below.
+
+## Variance Reduction Techniques: 
+
+### Causality and Reward-to-Go
 - Although the full-return expression above is already exact and unbiased, we can reduce the variance of its Monte Carlo estimate using **causality**: an action $a_t$ taken at time $t$ cannot affect rewards received at earlier time steps $k < t$. Formally, for $k < t$, $\mathbb{E}[\nabla_\theta \log \pi_\theta(a_t \mid s_t)\, R(s_k, a_k)] = 0$ (since $\mathbb{E}_{a_t \sim \pi_\theta(\cdot \mid s_t)}[\nabla_\theta \log \pi_\theta(a_t \mid s_t) \mid s_0, a_0, \dots, s_t] = 0$), so past rewards contribute nothing in expectation while adding unnecessary noise to finite-sample estimates.
-- Dropping the $k < t$ terms yields an equivalent, lower-variance form using the **reward-to-go** from time step $t$ onwards (keeping the $\gamma^k = \gamma^t \gamma^{k-t}$ discounting exact for $J(\theta)$):
+- Dropping the $k < t$ terms yields an equivalent, lower-variance form using the **reward-to-go** from time step $t$ onwards:
 
 $$
-  \nabla_\theta J(\theta) = \mathbb{E}_{\tau \sim p_\theta} \left[ \sum_{t=0}^{T} \nabla_\theta \log \pi_\theta(a_t \mid s_t) \sum_{k=t}^{T} \gamma^{k} R(s_{k}, a_{k}) \right].
+  \nabla_\theta J(\theta) = \mathbb{E}_{\tau \sim p_\theta} \left[ \sum_{t=0}^{T} \nabla_\theta \log \pi_\theta(a_t \mid s_t) \sum_{k=t}^{T} \gamma^{k - t} R(s_{k}, a_{k}) \right].
 $$
+- The Q-function for a given state-action pair $(s_t, a_t)$ is defined as the expected return starting from that state and action:
+$$
+  Q^\pi(s_t, a_t) = \mathbb{E}_{\tau \sim p_\theta} \left[ \sum_{k=t}^{T} \gamma^{k - t} R(s_{k}, a_{k}) \mid s_t, a_t \right].
+$$
+
+- Using the law of iterated expectations, the policy gradient can be expressed in terms of the Q-function as:
+
+$$
+  \nabla_\theta J(\theta) = \mathbb{E}_{\tau \sim p_\theta} \left[ \sum_{t=0}^{T} \nabla_\theta \log \pi_\theta(a_t \mid s_t) Q^\pi(s_t, a_t) \right].
+$$
+
+### Baseline Subtraction
+- Another common variance reduction technique is **baseline subtraction**. The idea is to subtract a baseline function $b(s_t)$ from the Q-function in the policy gradient expression:
+
+$$
+  \nabla_\theta J(\theta) = \mathbb{E}_{\tau \sim p_\theta} \left[ \sum_{t=0}^{T} \nabla_\theta \log \pi_\theta(a_t \mid s_t) \left( Q^\pi(s_t, a_t) - b(s_t) \right) \right].
+$$
+
+- A common choice for the baseline is the **value function** $V^\pi(s_t) = \mathbb{E}_{a_t \sim \pi_\theta} [Q^\pi(s_t, a_t)]$, which leads to the **advantage function** $A^\pi(s_t, a_t) = Q^\pi(s_t, a_t) - V^\pi(s_t)$ being used in the policy gradient:
+
+$$
+  \nabla_\theta J(\theta) = \mathbb{E}_{\tau \sim p_\theta} \left[ \sum_{t=0}^{T} \nabla_\theta \log \pi_\theta(a_t \mid s_t) A^\pi(s_t, a_t) \right].
+$$
+
+- *Note:* The policy gradients remain unbiased when using a baseline function $b(s_t)$, as long as $b(s_t)$ does not depend on the action $a_t$. This is because $\mathbb{E}_{a_t \sim \pi_\theta}[\nabla_\theta \log \pi_\theta(a_t \mid s_t) b(s_t)] = 0$.  
+  - TODO: Prove this later on!
 
 
 ## Key Takeways: 
